@@ -39,7 +39,7 @@ float hash(vec2 p)
 float ridge(float x)
 {
     float a=floor(x);
-    return mix(hash(vec2(a,4)),hash(vec2(a+1,4)),fract(x));
+    return mix(hash(vec2(a,4.0)),hash(vec2(a+1.0,4.0)),fract(x));
 }
 float stars(vec2 p,float grid,float t)
 {
