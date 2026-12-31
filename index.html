@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="单文件静态测试页，可离线检查浏览器渲染、脚本和窗口尺寸。">
+  <link rel="icon" href="data:,">
+  <title>静态测试页 · Pages Test</title>
+  <style>
+    :root {
+      --ready: 1;
+      --bg: #080f20;
+      --sky: #0a1532;
+      --ink: #f2f7ff;
+      --soft: #bccbe2;
+      --line: #253248;
+      --accent: #5bf3ce;
+      --button: #062f2e;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --row: clamp(154px, 21vh, 216px);
+      color-scheme: dark;
+    }
+    :root.day {
+      --bg: #f3f9ff;
+      --sky: #e6f5ff;
+      --ink: #0d2741;
+      --soft: #385672;
+      --line: #cddfea;
+      --accent: #006b62;
+      --button: #fff;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.55 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { width: min(83%, 1160px); margin: auto }
+    .hero {
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: max(510px, calc(100vh - var(--row)));
+      min-height: max(510px, calc(100svh - var(--row)));
+      background: var(--sky);
+    }
+    canvas, .hero::after {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: -2;
+      image-rendering: pixelated;
+    }
+    .hero::after {
+      content: "";
+      z-index: -1;
+      background: linear-gradient(90deg, #080f24ef, #09132dd9 25%, #0a133000 63%),
+                  linear-gradient(0deg, var(--bg), transparent 12%);
+    }
+    .day .hero::after {
+      background: linear-gradient(90deg, #ebf7fff5, #e3f4ffdd 26%, #def3ff00 62%),
+                  linear-gradient(0deg, var(--bg), transparent 11%);
+    }
+    header, .brand, .actions, .label, dt, button {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header { justify-content: space-between; padding: clamp(24px, 4.6vh, 48px) 0 }
+    .brand { font-size: 21px; font-weight: 720; letter-spacing: -.7px }
+    .mark { width: 34px; height: 34px; color: var(--accent); fill: currentColor }
+    .icon {
+      width: 1.15em;
+      height: 1.15em;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    button {
+      font: inherit;
+      font-weight: 650;
+      line-height: 1;
+      cursor: pointer;
+      outline-offset: 5px;
+      color: var(--button);
+      background: var(--accent);
+      padding: 0 23px;
+      height: 48px;
+      border: 0;
+      border-radius: 10px;
+      transition: transform .15s, filter .15s;
+    }
+    button:hover { filter: brightness(1.08); transform: translateY(-2px) }
+    button:active { transform: translateY(1px) }
+    button:disabled { cursor: default }
+    button[hidden], [hidden] { display: none }
+    #theme {
+      background: #0a182e8a;
+      border: 1px solid #bddbff4f;
+      color: #f2f7ff;
+      font-size: 14px;
+      height: 40px;
+      padding: 0 15px;
+      font-weight: 550;
+    }
+    .day #theme { color: var(--ink); background: #ffffff91; border-color: #23496a3b }
+    .day .sun, :root:not(.day) .moon { display: none }
+    .intro { padding: 45px 0 clamp(100px, 16vh, 210px) }
+    .label {
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: .12em;
+    }
+    .label::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      margin: 0 4px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 5px #55ddb025, 0 0 14px #47efc57a;
+    }
+    h1 { font-size: clamp(46px, 5vw, 76px); margin: 17px 0 14px; line-height: 1.2; letter-spacing: -.045em }
+    h1::after { content: ""; display: inline-block; width: .15em; height: .15em; background: var(--accent); margin-left: .13em }
+    p { font-size: clamp(16px, 1.28vw, 20px); color: var(--soft); margin: 0 }
+    .actions { flex-wrap: wrap; gap: 22px; margin-top: 36px }
+    small { font-size: 13px; color: var(--soft) }
+    time { font: 14px var(--mono); margin-left: 5px }
+    #check:disabled svg { animation: spin .6s linear infinite }
+    @keyframes spin { to { transform: rotate(360deg) } }
+    dl { display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; min-height: var(--row) }
+    dl > div { padding-left: 19%; border-left: 1px solid var(--line) }
+    dl > div:first-child { border: 0; padding-left: 0 }
+    dt { font-size: 14px; color: var(--soft) }
+    dt .icon { width: 18px; height: 18px; color: var(--accent) }
+    dd { margin: 12px 0 0; font: 600 clamp(21px, 2.05vw, 30px)/1.3 var(--mono); letter-spacing: -.04em }
+    dd span { font-size: .68em; color: var(--soft); font-weight: 500 }
+    @media (max-width: 900px) {
+      .wrap { width: 88% }
+      dl > div { padding-left: 13% }
+    }
+    @media (max-width: 720px) {
+      .hero { display: block; min-height: 0; padding-bottom: clamp(220px, 59vw, 300px) }
+      canvas { top: auto; height: clamp(310px, 80vw, 405px) }
+      .hero::after, .day .hero::after {
+        top: auto;
+        height: clamp(310px, 80vw, 405px);
+        background: linear-gradient(180deg, var(--sky), transparent 31%, transparent 91%, var(--bg));
+      }
+      header { padding: 22px 0 }
+      .brand { font-size: 18px; gap: 7px }
+      .mark { width: 28px; height: 28px }
+      #theme { height: 37px; padding: 0 12px; font-size: 13px }
+      .intro { padding: 32px 0 0 }
+      h1 { font-size: clamp(36px, 10.7vw, 56px); margin: 12px 0 }
+      p { font-size: 15px }
+      .actions { gap: 16px; margin-top: 25px }
+      #check { height: 44px; padding: 0 16px; font-size: 15px }
+      dl { grid-template-columns: 1fr 1fr; padding: 23px 0 34px; row-gap: 26px }
+      dl > div:nth-child(odd) { border: 0; padding: 0 }
+      dt { font-size: 13px; gap: 7px }
+      dd { font-size: clamp(18px, 5.1vw, 25px); margin-top: 7px }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button, #check:disabled svg { animation: none; transition: none; transform: none }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <section class="hero" aria-labelledby="title">
+    <canvas aria-hidden="true" id="coast"></canvas>
+    <header class="wrap">
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M2 10 16 3l14 7-14 7z"/>
+          <path opacity=".72" d="m2 16 3.5-1.8L16 19.5l10.5-5.3L30 16l-14 7z"/>
+          <path opacity=".45" d="m2 22 3.5-1.8L16 25.5l10.5-5.3L30 22l-14 7z"/>
+        </svg>
+        Pages Test
+      </div>
+      <button id="theme" type="button" hidden>
+        <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+        <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg>
+        <span id="themeName">日间模式</span>
+      </button>
+    </header>
+    <div class="intro wrap">
+      <div class="label">静态测试页</div>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        <h1 id="title">页面已打开</h1>
+        <p id="detail">HTML 已加载，尚未检测到 JavaScript 运行。</p>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button id="check" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 14.5-3L21 10M3 14l2.5 4A8.5 8.5 0 0 0 20 15"/></svg>
+          <span id="checkName">重新检测</span>
+        </button>
+        <small>上次检测<time id="stamp"></time></small>
+      </div>
+    </div>
+  </section>
+  <dl class="wrap" aria-label="浏览器信息">
+    <div>
+      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 4 5 14 0 18-5-4-5-14 0-18Z"/></svg>访问方式</dt>
+      <dd id="protocol">—</dd>
+    </div>
+    <div>
+      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 4 14h7l-.5 8L20 10h-7Z"/></svg>页面加载耗时</dt>
+      <dd><b id="duration">—</b> <span>ms</span></dd>
+    </div>
+    <div>
+      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>视口尺寸</dt>
+      <dd id="viewport">—</dd>
+    </div>
+    <div>
+      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>设备像素比</dt>
+      <dd id="dpr">—</dd>
+    </div>
+  </dl>
+</main>
+<script>
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const root = document.documentElement;
+  const canvas = byId('coast');
+  const ctx = canvas.getContext('2d');
+
+  function measure() {
+    byId('viewport').textContent = innerWidth + ' × ' + innerHeight;
+    byId('dpr').textContent = Number(devicePixelRatio.toFixed(2)) + '×';
+    byId('protocol').textContent = location.protocol === 'file:' ? '本地文件' : location.protocol.slice(0, -1).toUpperCase();
+  }
+
+  function inspect() {
+    measure();
+    const cssReady = getComputedStyle(root).getPropertyValue('--ready').trim() === '1';
+    byId('title').textContent = cssReady ? '页面加载成功' : '样式未生效';
+    byId('detail').textContent = cssReady ? 'HTML、CSS 和 JavaScript 均已就绪。' : 'HTML 和 JavaScript 已就绪，请检查页面样式。';
+    const now = new Date();
+    byId('stamp').dateTime = now.toISOString();
+    byId('stamp').textContent = now.toTimeString().slice(0, 8);
+    byId('check').disabled = false;
+    byId('checkName').textContent = '重新检测';
+  }
+
+  // Report the initial navigation only. Running the checks again never reloads the page.
+  window.addEventListener('load', () => setTimeout(() => {
+    const nav = performance.getEntriesByType('navigation')[0];
+    if (nav && nav.loadEventEnd > 0) {
+      byId('duration').textContent = Math.round(nav.loadEventEnd - nav.startTime);
+    }
+  }, 0));
+  byId('check').onclick = () => {
+    byId('check').disabled = true;
+    byId('checkName').textContent = '检测中…';
+    byId('title').textContent = '正在检测';
+    byId('detail').textContent = '正在检查页面样式和脚本运行状态。';
+    setTimeout(inspect, 450);
+  };
+  byId('theme').onclick = () => {
+    const day = root.classList.toggle('day');
+    byId('themeName').textContent = day ? '夜间模式' : '日间模式';
+    drawCoast();
+  };
+  byId('theme').hidden = byId('actions').hidden = false;
+  inspect();
+  let frame;
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => { measure(); drawCoast() });
+  });
+
+  // Pixel art is drawn locally, once per layout or theme change.
+  function drawCoast() {
+    if (!ctx) return;
+    const day = root.classList.contains('day');
+    const { clientWidth: width, clientHeight: height } = canvas;
+    const size = Math.max(1, Math.min(width / 220, height / 184, 4.5));
+    const w = canvas.width = Math.round(width / size);
+    const h = canvas.height = Math.round(height / size);
+    const sea = Math.round(h * .78);
+    const x = Math.round(w / 2 + Math.min(w * .255, 340 / size));
+    const ground = sea - 13, light = ground - 68;
+    let seed = 5021;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    function box(a, b, width, height, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(a), Math.round(b), Math.round(width), Math.round(height));
+    }
+    function gradient(top, bottom, colors) {
+      const fill = ctx.createLinearGradient(0, top, 0, bottom);
+      colors.forEach((color, i) => fill.addColorStop(i / (colors.length - 1), color));
+      box(0, top, w, bottom - top, fill);
+    }
+    function glow(a, b, r, color) {
+      const fill = ctx.createRadialGradient(a, b, 0, a, b, r);
+      fill.addColorStop(0, color);
+      fill.addColorStop(1, 'transparent');
+      box(a - r, b - r, r * 2, r * 2, fill);
+    }
+    gradient(0, sea, day
+      ? ['#74c9fa','#91d7ff','#bce9ff','#e0f4ff','#fff3d3']
+      : ['#080e23','#101f46','#223777','#505bad','#ec938d']);
+    if (!day) {
+      for (let n = 0; n < w * sea / 275; n++) {
+        const a = random() * w, b = random() * sea * .83;
+        const color = ['#d2f3ff','#809dd4','#829cdb9c','#b6bffd85'][n % 4];
+        box(a, b, 1, 1, color);
+        if (n % 27 === 0) {
+          glow(a, b, 5, '#74c9ff7f');
+          box(a - 1, b, 3, 1, color);
+          box(a, b - 1, 1, 3, color);
+        }
+      }
+    }
+    const moon = x - Math.min(82, Math.round(w * .24)), my = Math.round(light * .6);
+    glow(moon, my, 33, day ? '#fff8ccac' : '#77beff45');
+    for (let i = -10; i <= 10; i++) {
+      const r = Math.round(Math.sqrt(105 - i * i));
+      const cut = 4 - Math.sqrt(Math.max(0, 99 - (i + 3) ** 2));
+      const end = day || i >= 7 ? r : Math.min(r, cut);
+      box(moon - r, my + i, Math.max(0, r + end + 1), 1, day ? '#fffbe7' : '#fff5d7');
+    }
+    for (let i = 0; i < w / 21; i++) {
+      const a = random() * w, b = sea - 12 - random() * 45;
+      for (let k = 0; k < 7; k++) {
+        box(a + random() * 34, b - random() * 5, 7 + random() * 22, 1 + random() * 2,
+            day ? '#fffdfa80' : '#f6b3c52a');
+      }
+    }
+
+    // Layered headlands and reflections.
+    const ridges = day ? ['#88b5d2','#5b91af','#386d8f'] : ['#515294','#343e79','#1c2b59'];
+    ridges.forEach((color, k) => {
+      for (let i = 0; i < w; i++) {
+        const j = i + k * 53;
+        const depth = 16 - 5 * k + 5 * Math.sin(j / 23) + 4 * Math.cos(j / 10) +
+                      2 * Math.sin(j / 4) + 1.5 * random();
+        box(i, sea, 1, -Math.max(0, depth), color);
+      }
+    });
+    gradient(sea, h, day ? ['#76cae3','#3193bc','#165c85'] : ['#5367b4','#213c7d','#0a1632']);
+    for (let i = 0; i < w * 1.7; i++) {
+      const a = random() * w, b = sea + random() * (h - sea);
+      box(a, b, random() * 8 + 1, 1, i % 2 ? '#b8eeff36' : '#07132f33');
+      if (i < 46) box(moon + (random() - .5) * (b - sea + 12), b, 1 + random() * 9, 1, '#ffecc17d');
+    }
+    const dark = day ? '#193e52' : '#0a132b';
+    const rock = day ? '#345d6b' : '#152245';
+    const rim = day ? '#7ead68' : '#43717c';
+    for (let i = 0; i < w; i++) {
+      const d = x - i;
+      const top = ground + (d > 24 ? Math.floor((d - 24) / 9) * 7 : 0)
+                         + (d < -40 ? 5 * Math.sin(i / 12) : 0) + 2 * random();
+      if (top >= h) continue;
+      box(i, top, 1, h - top, dark);
+      box(i, top, 1, 5 + random() * 10 + 5 * Math.sin(i / 3), rock);
+      box(i, top, 1, 1 + random() * 2, rim);
+    }
+    function pine(a, b, tall, color) {
+      box(a - 1, b, 2, -tall, color);
+      for (let i = 1; i < tall * .9; i++) {
+        const r = i * .16 * (1 - (i % 6) / 13) + random() * 1.7;
+        box(a - r, b - tall + i, r * 2 + 1, 1, color);
+      }
+    }
+    for (let i = x + 34; i < w + 12; i += 5) pine(i, ground + 7, 15 + random() * 30, rock);
+    for (let i = x + 45; i < w + 18; i += 11) pine(i, ground + 10, 25 + random() * 37, dark);
+    pine(x - 22, ground + 1, 17, dark);
+    pine(x - 29, ground + 3, 11, rock);
+
+    // Keeper's cottage, striped tower and lantern.
+    const wall = day ? '#fff7e7' : '#b9c9e4', shade = day ? '#abbed1' : '#586794';
+    const red = day ? '#dd503e' : '#c84c52', redShade = day ? '#9c3641' : '#692b4b';
+    const glass = day ? '#264567' : '#ffdc87';
+    box(x + 8, ground - 13, 27, 14, shade);
+    box(x + 8, ground - 13, 13, 13, wall);
+    box(x + 27, ground - 22, 4, 9, dark);
+    for (let i = 0; i < 9; i++) {
+      box(x + 14 - i, ground - 21 + i, 15 + 2 * i, 1, redShade);
+      box(x + 14 - i, ground - 21 + i, 2 * i, 1, wall);
+      box(x + 12 - i, ground - 21 + i, 3, 1, red);
+    }
+    box(x + 14, ground - 9, 4, 9, dark);
+    for (let i of [23, 29]) box(x + i, ground - 9, 3, 5, glass);
+    for (let i = 0; i < 62; i++) {
+      const r = 6 + Math.floor(i / 13);
+      const stripe = Math.floor(i / 12) % 2;
+      box(x - r, light + 7 + i, 2 * r + 1, 1, stripe ? red : wall);
+      box(x + 2, light + 7 + i, r - 1, 1, stripe ? redShade : shade);
+      box(x - r, light + 7 + i, 2, 1, '#fff2d88c');
+    }
+    for (let i of [17, 39, 57]) box(x - 3, light + i, 3, i === 57 ? 11 : 5, dark);
+    box(x - 12, ground, 25, 3, dark);
+    box(x - 9, light + 5, 19, 3, dark);
+    box(x - 6, light - 5, 13, 10, dark);
+    box(x - 5, light - 4, 11, 9, day ? '#a2e0f1' : '#ffb748');
+    for (let i of [-3, 3]) box(x + i, light - 4, 1, 9, dark);
+    for (let i = 0; i < 6; i++) box(x - i - 2, light - 10 + i, 5 + 2 * i, 1, red);
+    box(x, light - 16, 1, 6, dark);
+    box(x - 1, light - 16, 3, 2, '#ff7562');
+    for (let i = -9; i <= 9; i += 3) box(x + i, light + 1, 1, 5, dark);
+    box(x - 9, light + 1, 19, 1, dark);
+    if (!day) {
+      const beam = ctx.createLinearGradient(x, 0, x - 157, 0);
+      beam.addColorStop(0, '#ffe6aaab');
+      beam.addColorStop(1, '#ffe8a600');
+      for (let i = 1; i < 157; i++) box(x - i, light - 1 + i * .015, 1, 2 + i * .24, beam);
+      glow(x, light, 26, '#ffc85d85');
+      glow(x, light, 11, '#ffdb78ef');
+      box(x - 2, light - 3, 5, 6, '#fffde2');
+      glow(x + 27, ground - 7, 11, '#ffb54c6b');
+      glow(x, light - 15, 5, '#ff685c73');
+    }
+  }
+  drawCoast();
+</script>
+</body>
+</html>
