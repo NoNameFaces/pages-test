@@ -1,0 +1,90 @@
+name: Verify live lighthouse
+
+# Run when this test is installed or edited, or on demand from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-lighthouse.yml']
+
+permissions: {}
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check the deployed website in headless Chrome
+        shell: python
+        run: |
+          import json, shutil, subprocess, time
+          from urllib.request import Request, urlopen
+
+          site = 'https://nonamefaces.github.io/pages-test/'
+          driver = subprocess.Popen([shutil.which('chromedriver'), '--port=9515'],
+                                    stdout=subprocess.DEVNULL)
+          endpoint = 'http://127.0.0.1:9515'
+          session = ''
+
+          def request(path, payload=None, method=None):
+              data = None if payload is None else json.dumps(payload).encode()
+              req = Request(endpoint + session + path, data=data, method=method,
+                            headers={'Content-Type':'application/json'})
+              with urlopen(req, timeout=35) as response:
+                  return json.load(response)['value']
+
+          def js(code):
+              return request('/execute/sync', {'script': code, 'args': []})
+
+          def wait_for(code, seconds=23):
+              end = time.monotonic() + seconds
+              while time.monotonic() < end:
+                  if js('return ' + code):
+                      return
+                  time.sleep(0.4)
+              raise AssertionError('Timed out waiting for ' + code)
+
+          try:
+              for _ in range(60):
+                  if driver.poll() is not None:
+                      raise RuntimeError('ChromeDriver stopped early')
+                  try:
+                      if request('/status')['ready']:
+                          break
+                  except OSError:
+                      time.sleep(0.25)
+              caps = {'browserName': 'chrome', 'goog:chromeOptions': {
+                  'args': ['--headless=new', '--disable-dev-shm-usage', '--window-size=1440,1000']}}
+              session = '/session/' + request('/session', {'capabilities': {'alwaysMatch':caps}})['sessionId']
+              request('/url', {'url': site + '?check=1'})
+              wait_for("['ok','failed'].includes(document.documentElement.dataset.health)")
+              assert js("return location.origin === 'https://nonamefaces.github.io'")
+              assert js("return document.documentElement.dataset.health === 'ok'"), 'Page or database check failed'
+              assert js("return document.querySelector('#report').innerText.includes('巡检通过')")
+              assert js("return !performance.getEntriesByType('resource').some(e=>e.name.includes('/rest/v1/messages'))")
+              assert js("return document.documentElement.scrollWidth <= innerWidth")
+              print('Desktop: Pages, public API, database clock, config, broadcast and read-only mode passed.')
+
+              # Only check public UI state. Never submit anything or log message text.
+              request('/window/rect', {'width':390,'height':844})
+              request('/url', {'url':site})
+              wait_for("document.documentElement.dataset.health === 'ok'")
+              wait_for("!document.getElementById('reload').disabled")
+              assert js("return innerWidth <= 720 && document.documentElement.scrollWidth <= innerWidth")
+              assert js("return !document.querySelector('#guestbook').hidden && document.querySelector('#admin').hidden")
+              assert js("return document.querySelector('#noteStatus').hidden || !document.querySelector('#water').hidden")
+              assert js("return document.querySelector('#storage').textContent === '读写正常'")
+              assert js("return document.querySelectorAll('.swatch').length === 5")
+              js("document.querySelector('.swatch[aria-pressed=false]').click()")
+              assert js("return !document.querySelector('#restore').hidden")
+              js("document.querySelector('#restore').click(); document.querySelector('#theme').click()")
+              assert js("return document.querySelector('#restore').hidden && document.documentElement.classList.contains('day')")
+              js("document.querySelector('#presets button').click()")
+              assert js("return !document.querySelector('#send').disabled && document.querySelector('#message').value.length > 0")
+              print('Mobile layout: guestbook, local storage, preview, reset, theme and composer passed.')
+          finally:
+              try:
+                  if session:
+                      request('', method='DELETE')
+              finally:
+                  driver.terminate()
