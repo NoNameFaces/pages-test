@@ -1,0 +1,117 @@
+name: Verify 3D lighthouse
+
+# Run when this test is installed or edited, or on demand from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-3d.yml']
+
+permissions: {}
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check the deployed website in headless Chrome
+        shell: python
+        run: |
+          import base64, json, shutil, subprocess, time
+          from urllib.request import Request, urlopen
+
+          site = 'https://nonamefaces.github.io/pages-test/unity/'
+          driver = subprocess.Popen([shutil.which('chromedriver'), '--port=9515'],
+                                    stdout=subprocess.DEVNULL)
+          endpoint = 'http://127.0.0.1:9515'
+          session = ''
+
+          def request(path, payload=None, method=None):
+              data = None if payload is None else json.dumps(payload).encode()
+              req = Request(endpoint + session + path, data=data, method=method,
+                            headers={'Content-Type':'application/json'})
+              with urlopen(req, timeout=35) as response:
+                  return json.load(response)['value']
+
+          def js(code):
+              return request('/execute/sync', {'script': code, 'args': []})
+
+          def wait_for(code, seconds=23):
+              end = time.monotonic() + seconds
+              while time.monotonic() < end:
+                  if js('return ' + code):
+                      return
+                  time.sleep(0.4)
+              raise AssertionError('Timed out waiting for ' + code)
+
+          try:
+              for _ in range(60):
+                  if driver.poll() is not None:
+                      raise RuntimeError('ChromeDriver stopped early')
+                  try:
+                      if request('/status')['ready']:
+                          break
+                  except OSError:
+                      time.sleep(0.25)
+              for mobile in [False, True]:
+                  label = 'phone' if mobile else 'desktop'
+                  opts = {'args': ['--headless=new', '--window-size=1440,960',
+                                   '--use-angle=swiftshader','--enable-unsafe-swiftshader']}
+                  if mobile:
+                      opts['mobileEmulation'] = {
+                          'deviceMetrics': {'width':390,'height':844,'pixelRatio':3,'mobile':True,'touch':True},
+                          'userAgent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1'}
+                  caps = {'browserName':'chrome','goog:chromeOptions':opts}
+                  session = '/session/' + request('/session', {'capabilities':{'alwaysMatch':caps}})['sessionId']
+                  request('/url', {'url':site})
+                  wait_for('document.documentElement.dataset.renderer')
+                  engine=js('return document.documentElement.dataset.renderer')
+                  if engine=='error':
+                      errors=request('/se/log',{'type':'browser'})
+                      for e in errors:
+                          if 'preview.js' in e['message'] or 'Error: ERROR:' in e['message']:
+                              print(e['message'][:500])
+                      raise AssertionError('Renderer did not start')
+                  wait_for("document.querySelector('#version').innerText.startsWith('v')")
+                  wait_for("document.getElementById('fps').textContent !== '— FPS'")
+                  summary = js('''return [innerWidth,innerHeight,document.documentElement.scrollWidth,
+                      document.documentElement.dataset.tier, document.querySelector('#stats').innerText,
+                      performance.getEntriesByType('resource').filter(e=>e.name.endsWith('.bin')).map(e=>e.name.split('/').pop())]''')
+                  print(label, engine, summary)
+                  assert summary[2] <= summary[0]
+                  assert js("return document.querySelector('[data-q=\"-1\"]').getAttribute('aria-pressed')==='true'")
+                  if engine=='webgl':
+                      assert 'island.bin' in summary[-1]
+                  if mobile:
+                      assert summary[3]=='0' and 'coast.bin' not in summary[-1]
+                  assert js("return !performance.getEntriesByType('resource').some(e=>e.name.includes('/rest/v1/messages'))")
+                  # Only the public 3D page, via a clean browser profile.
+                  if shutil.which('convert') and engine=='webgl':
+                      png=base64.b64decode(request('/screenshot'))
+                      jpg=subprocess.check_output(['convert','png:-','-resize','780x680>','-quality','76','jpeg:-'],input=png)
+                      print('::group::'+label+' visual smoke-test thumbnail')
+                      payload=base64.b64encode(jpg).decode()
+                      for idx in range(0,len(payload),4096):
+                          print('jpeg-'+label+' '+payload[idx:idx+4096])
+                      print('::endgroup::')
+                  js("document.querySelector('#swatches [aria-pressed=false]').click()")
+                  assert js("return !document.getElementById('restore').hidden")
+                  js("document.querySelector('#restore').click();document.querySelector('#theme').click()")
+                  assert js("return document.body.classList.contains('day') && document.querySelector('#restore').hidden")
+                  js("document.querySelector('[data-q=\"2\"]').click()")
+                  if engine=='webgl':
+                      wait_for("performance.getEntriesByType('resource').some(e=>e.name.endsWith('/coast.bin'))")
+                  assert js("return document.documentElement.dataset.tier==='2'")
+                  js("document.querySelector('[data-q=\"0\"]').click()")
+                  assert js("return document.documentElement.dataset.tier==='0'")
+                  js("document.querySelector('#view').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'})); document.querySelector('#home').click()")
+                  assert js("return document.documentElement.dataset.renderer!=='error'")
+                  print(label,'passed')
+                  request('',method='DELETE')
+                  session=''
+          finally:
+              try:
+                  if session:
+                      request('',method='DELETE')
+              finally:
+                  driver.terminate()
