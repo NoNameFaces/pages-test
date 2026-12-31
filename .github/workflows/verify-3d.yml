@@ -17,7 +17,7 @@ jobs:
       - name: Check the deployed website in headless Chrome
         shell: python
         run: |
-          import base64, json, shutil, subprocess, time
+          import json, shutil, subprocess, time
           from urllib.request import Request, urlopen
 
           site = 'https://nonamefaces.github.io/pages-test/unity/'
@@ -85,15 +85,29 @@ jobs:
                   if mobile:
                       assert summary[3]=='0' and 'coast.bin' not in summary[-1]
                   assert js("return !performance.getEntriesByType('resource').some(e=>e.name.includes('/rest/v1/messages'))")
-                  # Only the public 3D page, via a clean browser profile.
-                  if shutil.which('convert') and engine=='webgl':
-                      png=base64.b64decode(request('/screenshot'))
-                      jpg=subprocess.check_output(['convert','png:-','-resize','780x680>','-quality','76','jpeg:-'],input=png)
-                      print('::group::'+label+' visual smoke-test thumbnail')
-                      payload=base64.b64encode(jpg).decode()
-                      for idx in range(0,len(payload),4096):
-                          print('jpeg-'+label+' '+payload[idx:idx+4096])
-                      print('::endgroup::')
+                  # Inspect a small viewport capture via Chrome without installing image tools.
+                  assert js('''const a=document.getElementById('view'),r=a.getBoundingClientRect();
+                    return document.elementFromPoint(r.width*(innerWidth<=720 ? .5 : .68),r.height*.45)===a''')
+                  thumb=request('/execute/async',{'script':'''
+                      const done=arguments[1], img=new Image();
+                      img.onerror=()=>done(null);
+                      img.onload=()=>{
+                        const ratio=Math.min(750/img.width,650/img.height);
+                        const c=document.createElement('canvas');
+                        c.width=img.width*ratio; c.height=img.height*ratio;
+                        const g=c.getContext('2d');g.drawImage(img,0,0,c.width,c.height);
+                        const strip=g.getImageData(0,Math.floor(c.height*.39),c.width,1);
+                        const colors=new Set(new Uint32Array(strip.data.buffer)).size;
+                        done({colors,preview:c.toDataURL('image/jpeg',.78).split(',')[1]});
+                      };
+                      img.src='data:image/png;base64,'+arguments[0];
+                  ''','args':[request('/screenshot')]})
+                  assert thumb and thumb['colors']>20
+                  print('::group::'+label+' visual smoke-test thumbnail')
+                  payload=thumb['preview']
+                  for idx in range(0,len(payload),4096):
+                      print('jpeg-'+label+' '+payload[idx:idx+4096])
+                  print('::endgroup::')
                   js("document.querySelector('#swatches [aria-pressed=false]').click()")
                   assert js("return !document.getElementById('restore').hidden")
                   js("document.querySelector('#restore').click();document.querySelector('#theme').click()")
