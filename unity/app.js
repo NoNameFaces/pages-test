@@ -37,7 +37,7 @@
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     shift=matchMedia('(max-width:720px),(max-aspect-ratio:9/10)').matches?0:.18;
-    const [x,y]=BeaconQuality.size(tier,w,h,window.devicePixelRatio);
+    const [x,y]=BeaconQuality.size(tier,w,h,window.devicePixelRatio,mode===2);
     if (canvas.width!==x||canvas.height!==y) {canvas.width=x;canvas.height=y}
     write('resolution',x+'×'+y);
     sync();

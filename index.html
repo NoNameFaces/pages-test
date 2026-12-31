@@ -287,6 +287,13 @@
     @media (prefers-reduced-motion: reduce) {
       button:hover, button:active { transform: none }
     }
+    .open3d { display:inline-flex; align-items:center; height:40px; gap:7px; font-size:14px; font-weight:650;
+      margin-left:auto; margin-right:8px; padding:0 14px; border-radius:10px; text-decoration:none;
+      color:var(--accent); border:1px solid currentColor; background:var(--panel) }
+    .open3d:hover { color:var(--button); background:var(--accent); border-color:var(--accent) }
+    @media(max-width:720px) { .open3d { height:37px; font-size:13px; padding:0 10px; margin-right:1px } }
+    @media(max-width:480px) { #themeName { display:none } #theme { padding:0 10px } }
+    @media(max-width:340px) { .open3d .icon { display:none } }
     [hidden] { display: none !important }
   </style>
 </head>
@@ -303,7 +310,10 @@
         </svg>
         Pages Test
       </div>
-      <button id="theme" type="button" hidden>
+      <a href="./unity/" class="open3d" id="open3d" aria-label="打开 3D 灯塔">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12L3 7m9 5 9-5"/></svg>3D 版
+      </a>
+      <button id="theme" aria-label="切换日间或夜间模式" type="button" hidden>
         <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
         <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg>
         <span id="themeName">日间模式</span>
@@ -741,7 +751,7 @@
   };
   byId('check').onclick = inspect;
   byId('theme').hidden = byId('actions').hidden = false;
-  byId('jump').hidden = byId('palette').hidden = monitoring;
+  byId('open3d').hidden = byId('jump').hidden = byId('palette').hidden = monitoring;
   byId('report').hidden = !monitoring;
   byId('admin').hidden = monitoring || params.get('admin') !== '1';
   text('host', onPages ? 'GITHUB PAGES · 在线' : 'PAGES TEST · 本地预览');
