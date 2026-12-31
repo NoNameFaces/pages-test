@@ -1,2 +1,1 @@
-// Replaced by Lighthouse > Build Web player after a successful Unity build.
-window.BEACON_PLAYER = null;
+window.BEACON_PLAYER={"loader":"Build/Beacon.loader.js?v=2c920a01c650","frameworkUrl":"Build/Beacon.framework.js?v=d61b8d1bc999","dataUrl":"Build/Beacon.data?v=6c905a008d8d","wasmBytes":13766123,"wasmSHA256":"a3e234ff589e3ade5d0e78b2013b7a26594ef4f0deec1f3de4c6ec76f149bf50","codeUrl":"Build/Beacon.wasm.gz?v=854a04ad7da5"};

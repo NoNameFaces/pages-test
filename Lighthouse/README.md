@@ -8,18 +8,31 @@
 
 1. 使用 Unity Hub 打开本目录，选择菜单 **Lighthouse → Open scene**，点击 Play 即可在编辑器中预览。
 2. 导出网页前，为对应编辑器安装 Web Build Support，切换至 Web 构建目标。执行 **Lighthouse → Build Web player**。
-3. 构建器将播放器写入仓库根目录下的 `unity/Build/`，并生成 `unity/player.js`。一起提交这两处改动即可让浏览器优先加载原生 Unity Web 播放器。请保留轻量预览资源以备播放器启动失败时使用。
+3. 构建器将播放器写入仓库根目录下的 `unity/Build/`，并生成 `unity/player.js`。发布前运行下方的压缩和验证步骤。请保留轻量预览资源以备播放器启动失败时使用。
 4. 也可以在仓库根目录执行以下 PowerShell 命令。
 
 ```powershell
 & 'C:\Program Files\Unity 6000.7.1f1\Editor\Unity.exe' -batchmode -quit -projectPath (Resolve-Path .\Lighthouse) -buildTarget WebGL -executeMethod BeaconBuilder.Build -logFile (Join-Path $PWD 'unity-web-build.log')
 ```
 
-本地查看网页时，从仓库根目录通过 HTTP 提供静态文件，例如 `python -m http.server 8080 --bind 127.0.0.1`，然后访问 [本机预览](http://127.0.0.1:8080/unity/)。
+本地查看网页时，在仓库根目录运行 `python -m http.server 8060 --bind 127.0.0.1 --directory unity`，然后访问 [本机预览](http://127.0.0.1:8060/)。
+
+## 发布到 GitHub Pages
+
+使用 Python 3.10 或更新版本。在仓库根目录执行以下命令。
+
+```powershell
+python -I -B build-tools/PreparePages.py
+python -I -B build-tools/TestLocal.py --pages
+```
+
+第一个命令在 `Lighthouse/Builds/Pages/unity/` 生成发布文件。WASM 使用 gzip 压缩，网页加载时验证解压后的长度和 SHA-256。第二个命令用 Windows 上的 Edge 或 Chrome 测试这份发布包。测试通过后，将该发布目录的文件发布到仓库的 `unity/`，保留轻量预览资源，不要提交原始未压缩 WASM、日志和 Unity 缓存。
+
+GitHub Actions 会等待 Pages 提供本次提交的文件，再用无头 Chrome 检查原生播放器、帧回调、昼夜切换与画质。测试不访问 Supabase，也可从 Actions 中手动运行 Verify published Unity Web。
 
 ## 两种渲染路径
 
-当前检入的 `unity/player.js` 是空清单，网页默认运行轻量 WebGL 2 预览。它使用 `BeaconArt.Generate` 导出的同一组三角形和对应的 GLSL 着色器，未包含 Unity 引擎。发布播放器后可以加 `?engine=preview` 强制使用轻量版。页面底部显示实际渲染器。
+网页优先加载原生 Unity Web 播放器。启用自动省流模式、播放器缺失或加载失败时，网页使用轻量 WebGL 2 预览。轻量版使用 `BeaconArt.Generate` 导出的同一组三角形和对应的 GLSL 着色器，未包含 Unity 引擎。发布播放器后可以加 `?engine=preview` 强制使用轻量版。页面底部显示实际渲染器。
 
 - 轻量预览的基础网格在 `unity/island.bin`，中高画质另外请求 `unity/coast.bin`。每个顶点为小端 3 个 int16 坐标（乘 2048）、3 字节 RGB 和 1 字节分组。
 - 原生播放器共享一个 WebAssembly 包，在运行时切换渲染分辨率、帧率目标和细节。自动省流模式直接使用轻量版。

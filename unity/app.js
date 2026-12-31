@@ -120,17 +120,42 @@
   read('announcements?select=body,created_at&order=created_at.desc&limit=1')
     .then(rows=>write('notice',rows[0]?.body||'暂无广播'))
     .catch(()=>write('notice','灯塔广播暂时离线'));
+  async function loadWasm(manifest){
+    if(!new URL(manifest.codeUrl,location.href).pathname.endsWith('.wasm.gz'))return null;
+    write('loading','下载 Unity 引擎…');
+    const response=await fetch(manifest.codeUrl,{credentials:'omit',mode:'same-origin',redirect:'error'});
+    if(!response.ok)throw Error('Unity WASM HTTP '+response.status);
+    let bytes=new Uint8Array(await response.arrayBuffer());
+    // A host may already have decoded a gzip representation for the browser.
+    if(bytes[0]===31 && bytes[1]===139){
+      write('loading','解压 Unity 引擎…');
+      const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    if(bytes.length!==manifest.wasmBytes || bytes[0]!==0 || bytes[1]!==97 || bytes[2]!==115 || bytes[3]!==109)
+      throw Error('Invalid Unity WebAssembly file');
+    const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+    const hex=Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
+    if(hex!==manifest.wasmSHA256)throw Error('Unity WebAssembly release mismatch');
+    return URL.createObjectURL(new Blob([bytes],{type:'application/wasm'}));
+  }
   async function startUnity(manifest){
     const loader=document.createElement('script');
     loader.src=manifest.loader;
     await new Promise((ok,fail)=>{loader.onload=ok;loader.onerror=fail;document.head.append(loader)});
     const ready=new Promise(ok=>window.addEventListener('beacon-ready',ok,{once:true}));
     window.beaconFrame=()=>report(performance.now());
-    const instance=await createUnityInstance(canvas,{
-      dataUrl:manifest.dataUrl,frameworkUrl:manifest.frameworkUrl,codeUrl:manifest.codeUrl,
-      streamingAssetsUrl:'StreamingAssets',companyName:'NoNameFaces',productName:'Lighthouse',
-      productVersion:'1.0',matchWebGLToCanvasSize:false,devicePixelRatio:1
-    },v=>write('loading','启动 Unity · '+Math.round(v*100)+'%'));
+    const localWasm=await loadWasm(manifest);
+    let instance;
+    try {
+      instance=await createUnityInstance(canvas,{
+        dataUrl:manifest.dataUrl,frameworkUrl:manifest.frameworkUrl,codeUrl:localWasm||manifest.codeUrl,
+        streamingAssetsUrl:'StreamingAssets',companyName:'NoNameFaces',productName:'Lighthouse',
+        productVersion:'1.0',matchWebGLToCanvasSize:false,devicePixelRatio:1
+      },v=>write('loading','启动 Unity · '+Math.round(v*100)+'%'));
+    } finally {
+      if(localWasm)URL.revokeObjectURL(localWasm);
+    }
     await Promise.race([ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Scene not ready')),15000))]);
     return v=>instance.SendMessage('Beacon','SetView',[v.tier,+v.day,v.hex,v.yaw,v.shift].join(','));
   }

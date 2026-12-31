@@ -33,18 +33,20 @@ public static class BeaconBuilder
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
             throw new Exception("Switch to the Web build profile first, or use -buildTarget WebGL.");
         Open();
-        if(SceneManager.GetActiveScene().path!=PathInProject) return;
+        if(SceneManager.GetActiveScene().path!=PathInProject) throw new OperationCanceledException("Lighthouse scene was not opened.");
         PlayerSettings.productName = "Cloud Lighthouse";
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
         PlayerSettings.WebGL.dataCaching = false;
         PlayerSettings.colorSpace = ColorSpace.Gamma;
         var project=Directory.GetParent(Application.dataPath).FullName;
-        var staging=Path.Combine(project, "Library", "BeaconOutput");
+        var staging=Path.Combine(project, "Builds", "BeaconOutput");
+        Directory.CreateDirectory(staging);
         var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
             scenes = new[] {PathInProject}, target=BuildTarget.WebGL,
             locationPathName=staging, options=BuildOptions.None
         });
-        if (result.summary.result!=BuildResult.Succeeded) throw new Exception("Unity Web build failed");
+        if (result==null || result.summary.result!=BuildResult.Succeeded)
+            throw new Exception("Unity Web build failed. See the first BuildPipeline error in the Console.");
         var web = Path.GetFullPath(Path.Combine(project, "..", "unity"));
         var dst=Path.Combine(web,"Build");
         Directory.CreateDirectory(dst);

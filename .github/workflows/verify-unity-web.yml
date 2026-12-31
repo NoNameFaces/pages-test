@@ -1,0 +1,64 @@
+name: Verify published Unity Web
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'unity/Build/**'
+      - 'unity/player.js'
+      - 'build-tools/TestNative.py'
+      - '.github/workflows/verify-unity-web.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-pages-verification
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://nonamefaces.github.io/pages-test/unity/
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Wait for this player on Pages and verify the published files
+        shell: python
+        run: |
+          import hashlib, os, time
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          base = os.environ["SITE"]
+          paths = ["index.html", "player.js", "app.js", "Build/Beacon.loader.js", "Build/Beacon.framework.js",
+                   "Build/Beacon.data", "Build/Beacon.wasm.gz"]
+          for name in paths:
+              expected = (Path("unity") / name).read_bytes()
+              target = base if name == 'index.html' else base + name
+              for attempt in range(26):
+                  try:
+                      req = Request(target, headers={"Cache-Control": "no-cache", "Accept-Encoding": "identity"})
+                      with urlopen(req, timeout=25) as response:
+                          payload = response.read(len(expected) + 1)
+                          mime = response.headers.get_content_type()
+                          if response.status != 200 or response.url != target:
+                              raise ValueError("HTTP status or redirect")
+                          if name.endswith(".wasm") and mime != "application/wasm":
+                              raise ValueError("MIME type")
+                          if payload != expected:
+                              raise ValueError("release mismatch")
+                          print(name, response.status, mime, len(payload), hashlib.sha256(payload).hexdigest(), flush=True)
+                          break
+                  except (OSError, ValueError) as e:
+                      if attempt == 25:
+                          raise SystemExit(f"Pages never served the expected {name} ({getattr(e, 'code', type(e).__name__)})")
+                      if attempt == 0:
+                          print(f"Waiting for deployment of {name}", flush=True)
+                      time.sleep(10)
+      - name: Check Unity C# callbacks, sky lighting and three quality levels in Chrome
+        run: python3 build-tools/TestNative.py --url "$SITE"

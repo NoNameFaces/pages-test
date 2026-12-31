@@ -74,6 +74,7 @@ public sealed class Beacon : MonoBehaviour
     }
 
     // tier, day, hex RGB, orbit in degrees, horizontal shift in viewport widths
+    [UnityEngine.Scripting.Preserve]
     public void SetView(string value)
     {
         if (string.IsNullOrEmpty(value)) return;
