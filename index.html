@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="description" content="单文件静态测试页，可离线检查浏览器渲染、脚本和窗口尺寸。">
-  <link rel="icon" href="data:,">
-  <title>静态测试页 · Pages Test</title>
+  <meta name="description" content="一座会变色的像素灯塔。看看此刻的云端灯色，给远方的朋友捎句话。">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://ycuumiugyjvcrvbhltri.supabase.co; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a1532'/%3E%3Cpath d='M13 12h6l3 16H10z' fill='%23f6f8ff'/%3E%3Cpath d='M12 17h8l1 5H11zM10 8l6-6 6 6z' fill='%23ef7164'/%3E%3Cpath d='M12 9h8v4h-8z' fill='%235bf3ce'/%3E%3C/svg%3E">
+  <title>云端灯塔 · Pages Test</title>
   <style>
     :root {
       --ready: 1;
@@ -174,6 +176,118 @@
     @media (prefers-reduced-motion: reduce) {
       button, #check:disabled svg { animation: none; transition: none; transform: none }
     }
+    /* Cloud controls and guestbook */
+    :root { --row: clamp(138px, 18svh, 174px); --panel: #101c33; --warn: #ffbb85; --faint: #8ca2c5 }
+    :root.day { --panel: #e6f1fc; --warn: #9e3c00; --faint: #496783 }
+    .hero { min-height: clamp(515px, 67vh, 686px); min-height: clamp(515px, 67svh, 686px) }
+    header { padding: clamp(23px, 4.2vh, 40px) 0 }
+    .intro { padding: 26px 0 clamp(78px, 12vh, 138px) }
+    .intro p { max-width: min(44vw, 510px); font-size: clamp(15px, 1.15vw, 18px) }
+    .actions { margin-top: 26px; gap: 24px }
+    .label { font: 600 13px/1.4 var(--mono); letter-spacing: .055em }
+    .dim { color: var(--soft) }
+    a { color: var(--accent); text-underline-offset: 4px; outline-offset: 5px }
+    .jump { display: inline-flex; gap: 8px; align-items: center; padding: 10px 0; color: var(--ink); font-size: 15px; font-weight: 600; text-decoration: none }
+    .jump:hover, .plain:hover { text-decoration: underline; text-underline-offset: 5px }
+    .palette { display: flex; align-items: center; gap: 12px; margin: 16px 0 0 -6px; flex-wrap: wrap }
+    .swatches { display: flex; gap: 1px }
+    .swatch { position: relative; justify-content: center; background: transparent; width: 44px; padding: 0; height: 44px }
+    .swatch::before {
+      content: ""; width: 26px; height: 26px; border-radius: 50%; background: var(--tint);
+      box-shadow: inset 0 0 0 1px #05173322, 0 0 14px var(--halo);
+    }
+    .swatch[aria-pressed="true"]::before { outline: 2px solid var(--ink); outline-offset: 4px }
+    .swatch[aria-pressed="true"]::after {
+      position: absolute; content: ""; width: 9px; height: 5px;
+      border: solid #13213d; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg)
+    }
+    .plain { background: none; height: 40px; padding: 0 4px; font-size: 14px; color: var(--accent) }
+    #cloud { color: var(--accent) }
+    #cloud[data-failed], .warn { color: var(--warn) }
+    .notice, .report, .admin { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; padding: 21px 0; border-top: 1px solid var(--line) }
+    .notice strong { display: inline-flex; gap: 10px; color: var(--accent); font-size: 15px; align-items: center }
+    .notice p { min-width: 0; flex: 1 1 65%; font-size: 15px; overflow-wrap: anywhere }
+    .notice time { margin: 0; color: var(--soft); font-size: 13px }
+    .report, .admin { color: var(--soft); font-size: 14px; line-height: 1.8 }
+    .board { padding: clamp(32px,4vw,60px) 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 8% }
+    .board > * { min-width: 0 }
+    .sectionTitle { display:flex; justify-content:space-between; align-items:center; gap: 14px; margin-bottom: 18px }
+    h2 { font-size: clamp(23px,2.2vw,30px); letter-spacing: -.03em; margin: 0; line-height: 1.3 }
+    .sectionTitle .plain { font-size: 13px; gap: 6px }
+    ul { padding: 0; margin: 0; list-style: none }
+    .notes li { padding: 13px 0; border-bottom: 1px dashed var(--line); display:flex; gap: 15px; align-items: baseline; justify-content: space-between }
+    .notes li:last-child { border-bottom: 0 }
+    .notes span { overflow-wrap: anywhere; color: var(--ink); font-size: 15px }
+    .notes time { white-space: nowrap; color: var(--faint); font-size: 12px }
+    .empty { font-size: 15px; padding: 14px 0 6px }
+    .water { display: block; width: min(100%,390px); height:auto; color: var(--faint); margin-top: 20px }
+    .compose { display:flex; justify-content:space-between; gap:12px; align-items:center }
+    .compose label { font-size: 17px; font-weight: 650 }
+    .compose output { font: 13px var(--mono); color: var(--soft) }
+    textarea {
+      background: var(--panel); border: 1px solid var(--line); margin: 13px 0 8px; color: var(--ink);
+      border-radius: 12px; width: 100%; padding: 14px 16px; font: inherit; resize: vertical; min-height: 98px; display: block
+    }
+    textarea::placeholder { color: var(--faint) }
+    textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px }
+    .presets { display: flex; flex-wrap: wrap; column-gap: 8px; row-gap: 6px }
+    .presets button { font-size: 13px; color: var(--soft); border: 1px solid var(--line); border-radius: 999px; background: transparent; padding: 0 12px; height: 35px; font-weight: 500 }
+    .presets button:hover { color: var(--accent); border-color: var(--accent) }
+    .sendrow { display:flex; gap:12px; align-items:center; justify-content:space-between; margin: 18px 0 0 }
+    #send { font-size: 15px; height: 44px; padding: 0 19px; flex-shrink: 0 }
+    #send:disabled, .plain:disabled { opacity: .6; transform: none; filter: none }
+    #feedback { color: var(--accent); font-size: 14px; min-height: 1.6em; margin-top: 10px }
+    #feedback.warn { color: var(--warn) }
+    details { color: var(--soft); border-top: 1px solid var(--line); font-size: 14px; margin-bottom: 18px }
+    summary { cursor: pointer; padding: 18px 0; outline-offset: 4px }
+    summary small { float:right; margin-top:1px }
+    details dl { min-height: 90px; padding-bottom: 15px; margin: 0 }
+    details dd { font-size: 17px; color: var(--ink) }
+    .local { display:flex; gap: 6px 22px; flex-wrap: wrap; padding: 14px 0; color: var(--soft); font-size: 13px }
+    .local b { color: var(--ink); margin-left: 4px }
+    @media (max-width: 900px) {
+      .board { gap: 5% }
+      .hero h1 { font-size: clamp(38px, 5.4vw, 46px) }
+      .intro p { max-width: 48vw; font-size: 15px }
+    }
+    @media (max-width: 720px) {
+      .hero { min-height: 0; padding-bottom: clamp(225px,59vw,315px) }
+      .hero h1 { font-size: clamp(36px, 10.7vw, 54px); margin: 13px 0 }
+      header { padding: 20px 0 }
+      .intro { padding: 20px 0 0 }
+      .intro p { max-width: none; font-size: 14px }
+      .label { font-size: 12px }
+      .palette { margin-top: 12px; gap: 3px 8px }
+      .actions { margin-top: 16px; gap: 20px }
+      .swatches { gap: 0 }
+      .swatch { width: 40px; height: 42px }
+      .swatch::before { width: 24px; height: 24px }
+      .plain { font-size: 13px }
+      .notice { align-items: center; gap: 8px; padding: 18px 0; justify-content: space-between }
+      .notice p { order: 1; flex-basis:100%; font-size:14px }
+      .notice time { font-size: 12px }
+      .board { grid-template-columns: 1fr; gap: 28px; padding: 24px 0 }
+      .sectionTitle { margin-bottom: 5px }
+      .empty { padding-top: 6px }
+      .water { max-width: 300px; margin-top: 12px }
+      .notes li { padding: 10px 0 }
+      .notes span, .jump { font-size: 14px }
+      .presets { column-gap: 5px }
+      .presets button { font-size:12px; padding: 0 9px }
+      .sendrow small { font-size: 12px }
+      details dl { padding-top: 5px }
+      details dd { font-size: 16px }
+    }
+    @media (max-width: 360px) {
+      .swatch { width: 36px }
+      .palette { gap: 0 }
+      .brand { font-size: 17px }
+      .notice p { font-size: 13px }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button:hover, button:active { transform: none }
+    }
+    [hidden] { display: none !important }
   </style>
 </head>
 <body>
@@ -196,38 +310,122 @@
       </button>
     </header>
     <div class="intro wrap">
-      <div class="label">静态测试页</div>
+      <div id="host" class="label">GITHUB PAGES</div>
       <div role="status" aria-live="polite" aria-atomic="true">
-        <h1 id="title">页面已打开</h1>
-        <p id="detail">HTML 已加载，尚未检测到 JavaScript 运行。</p>
+        <h1 id="title">云端灯塔</h1>
+        <p id="detail">打开 JavaScript 即可连接灯塔，查看远方的留言。</p>
+      </div>
+      <div class="palette" id="palette" hidden>
+        <div class="swatches" id="swatches" role="group" aria-label="在本机预览灯光颜色"></div>
+        <button type="button" id="restore" class="plain" hidden>恢复云端</button>
       </div>
       <div class="actions" id="actions" hidden>
         <button id="check" type="button">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 14.5-3L21 10M3 14l2.5 4A8.5 8.5 0 0 0 20 15"/></svg>
           <span id="checkName">重新检测</span>
         </button>
-        <small>上次检测<time id="stamp"></time></small>
+        <a class="jump" id="jump" href="#guestbook">云端留言
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>
+        </a>
       </div>
     </div>
   </section>
-  <dl class="wrap" aria-label="浏览器信息">
+  <dl class="wrap" aria-label="灯塔连接状态">
     <div>
-      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 4 5 14 0 18-5-4-5-14 0-18Z"/></svg>访问方式</dt>
-      <dd id="protocol">—</dd>
+      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg>Supabase</dt>
+      <dd id="cloud">—</dd>
     </div>
     <div>
-      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 4 14h7l-.5 8L20 10h-7Z"/></svg>页面加载耗时</dt>
-      <dd><b id="duration">—</b> <span>ms</span></dd>
+      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>接口耗时</dt>
+      <dd><b id="rtt">—</b> <span>ms</span></dd>
     </div>
     <div>
-      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>视口尺寸</dt>
-      <dd id="viewport">—</dd>
+      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>数据库时间 <small>UTC+8</small></dt>
+      <dd id="dbtime">—</dd>
     </div>
     <div>
-      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>设备像素比</dt>
-      <dd id="dpr">—</dd>
+      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>云端配置版本</dt>
+      <dd id="version">—</dd>
     </div>
   </dl>
+  <div class="wrap">
+    <section class="notice" aria-label="最新公告">
+      <strong>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l11-5v16L8 15H3ZM8 9v6m-3 0 2 6h3l-2-6m14-5v4"/></svg>
+        灯塔广播
+      </strong>
+      <p id="announcement">等候云端信号…</p>
+      <time id="noticeAt"></time>
+    </section>
+    <section class="report" id="report" aria-live="polite" hidden></section>
+    <nav class="admin" id="admin" aria-label="项目管理" hidden>
+      <b>项目管理</b>
+      <a href="https://supabase.com/dashboard/project/ycuumiugyjvcrvbhltri/editor/17679" target="_blank" rel="noopener noreferrer">设置灯色 ↗</a>
+      <a href="https://supabase.com/dashboard/project/ycuumiugyjvcrvbhltri/editor/17692" target="_blank" rel="noopener noreferrer">编辑广播 ↗</a>
+      <a href="https://supabase.com/dashboard/project/ycuumiugyjvcrvbhltri/editor/17704" target="_blank" rel="noopener noreferrer">审核留言 ↗</a>
+      <small>需登录有管理权限的 Supabase 账号</small>
+    </nav>
+    <section class="board" id="guestbook" aria-labelledby="bookTitle" hidden>
+      <div>
+        <div class="sectionTitle">
+          <h2 id="bookTitle">云端留言</h2>
+          <button type="button" class="plain" id="reload">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 14.5-3L21 10M3 14l2.5 4A8.5 8.5 0 0 0 20 15"/></svg>刷新留言
+          </button>
+        </div>
+        <ul class="notes" id="notes" aria-label="最近六条已公开留言"></ul>
+        <p class="empty" id="noteStatus" role="status">正在接收留言…</p>
+        <svg class="water" id="water" viewBox="0 0 198 36" aria-hidden="true" shape-rendering="crispEdges" hidden>
+          <path fill="currentColor" opacity=".42" d="M0 23h18v1H0zm21 0h12v1H21zm50 0h40v1H71zm44 0h8v1h-8zm15 0h48v1h-48zm52 0h16v1h-16zM10 28h8v1h-8zm49 2h12v1H59zm25-2h11v1H84zm64 3h10v1h-10zm25-4h15v1h-15z"/>
+          <path fill="currentColor" d="M38 21h26v2h-3v2H43v-2h-5zm14-19h1v19h-1zM30 27h11v1H30zm21 1h7v1h-7zm-12 4h9v1h-9zm82-24h3v2h-3zm3 2h2v2h-2zm2-2h3v2h-3zm9-4h2v1h-2zm2 1h2v2h-2zm2-1h2v1h-2z"/>
+          <path fill="var(--accent)" d="M50 4v15H38v-3h3v-3h3v-3h2V7h2V4zm4 4h2v3h2v3h2v3h2v2h-8z"/>
+        </svg>
+      </div>
+      <form id="composer">
+        <div class="compose"><label for="message">给远方捎句话</label><output id="count" for="message">0 / 80</output></div>
+        <textarea id="message" rows="3" maxlength="160" placeholder="写下此刻的心情，或选一句问候…" required aria-describedby="rules"></textarea>
+        <div class="presets" id="presets" role="group" aria-label="选择快捷问候">
+          <button type="button">今夜的灯光真美。</button>
+          <button type="button">海风捎来一声你好。</button>
+          <button type="button">愿你一路顺风。</button>
+        </div>
+        <div class="sendrow">
+          <small id="rules">快捷问候直接公开，自写留言审核后公开。<br>请勿填写个人信息。</small>
+          <button type="submit" id="send" disabled>发送留言
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 18-7-7 18-3.5-7.5zM10.5 13.5 21 3"/></svg>
+          </button>
+        </div>
+        <p role="status" id="feedback"></p>
+      </form>
+    </section>
+    <details id="diagnostics">
+      <summary>本机检测<small>上次检测 <time id="stamp">—</time></small></summary>
+      <div class="local">
+        <span>静态页面 <b id="static">已加载</b></span>
+        <span>样式与脚本 <b id="assets">—</b></span>
+        <span>本地存储 <b id="storage">—</b></span>
+        <span>云端灯色 <b id="remote">—</b></span>
+      </div>
+      <dl aria-label="浏览器信息">
+        <div>
+          <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 4 5 14 0 18-5-4-5-14 0-18Z"/></svg>访问方式</dt>
+          <dd id="protocol">—</dd>
+        </div>
+        <div>
+          <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 4 14h7l-.5 8L20 10h-7Z"/></svg>页面加载耗时</dt>
+          <dd><b id="duration">—</b> <span>ms</span></dd>
+        </div>
+        <div>
+          <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>视口尺寸</dt>
+          <dd id="viewport">—</dd>
+        </div>
+        <div>
+          <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>设备像素比</dt>
+          <dd id="dpr">—</dd>
+        </div>
+      </dl>
+    </details>
+  </div>
 </main>
 <script>
   'use strict';
@@ -242,49 +440,322 @@
     byId('protocol').textContent = location.protocol === 'file:' ? '本地文件' : location.protocol.slice(0, -1).toUpperCase();
   }
 
-  function inspect() {
-    measure();
-    const cssReady = getComputedStyle(root).getPropertyValue('--ready').trim() === '1';
-    byId('title').textContent = cssReady ? '页面加载成功' : '样式未生效';
-    byId('detail').textContent = cssReady ? 'HTML、CSS 和 JavaScript 均已就绪。' : 'HTML 和 JavaScript 已就绪，请检查页面样式。';
-    const now = new Date();
-    byId('stamp').dateTime = now.toISOString();
-    byId('stamp').textContent = now.toTimeString().slice(0, 8);
-    byId('check').disabled = false;
-    byId('checkName').textContent = '重新检测';
+  // This public browser key can only use the grants and RLS policies of the visitor.
+  const api = 'https://ycuumiugyjvcrvbhltri.supabase.co/rest/v1/';
+  const publishableKey = 'sb_publishable_RsTWkFl05zMiDFl4U1ctjQ_MaTO6Kpw';
+  const params = new URLSearchParams(location.search);
+  const monitoring = params.get('check') === '1';
+  const onPages = location.hostname === 'nonamefaces.github.io' && location.protocol === 'https:';
+  const tints = {
+    amber:  { name: '琥珀黄', light: '#ffbe52', core: '#ffe7a2' },
+    mint:   { name: '薄荷绿', light: '#51f4c4', core: '#a0ffe2' },
+    azure:  { name: '晴空蓝', light: '#51bcff', core: '#a6e7ff' },
+    rose:   { name: '珊瑚粉', light: '#ff7b9e', core: '#ffc1d4' },
+    violet: { name: '丁香紫', light: '#bd91ff', core: '#e6caff' }
+  };
+  let config = null, preview = '', checking = false, fault = '', cssReady = false;
+  let unreadableBoard = false, sending = false, cooldown = 0, notesGeneration = 0;
+  const themeKey = 'pages-test:theme';
+  const text = (id, value) => { byId(id).textContent = value };
+  const validTime = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+  const east = iso => new Date(Date.parse(iso) + 28800000).toISOString().slice(0,19).replace('T',' ');
+  function setTime(el, iso, clockOnly = false) {
+    if (!validTime(iso)) {
+      el.textContent = ''; el.removeAttribute('datetime'); el.removeAttribute('title'); return;
+    }
+    el.dateTime = iso;
+    el.title = east(iso) + ' UTC+8';
+    el.textContent = clockOnly ? east(iso).slice(11) : east(iso).slice(5,16);
   }
 
-  // Report the initial navigation only. Running the checks again never reloads the page.
+  function storageWorks() {
+    if (monitoring) return '巡检跳过';
+    const key = 'pages-test:probe:' + Date.now() + ':' + Math.random();
+    try {
+      localStorage.setItem(key, 'ok');
+      const pass = localStorage.getItem(key) === 'ok';
+      localStorage.removeItem(key);
+      return pass ? '读写正常' : '检测失败';
+    } catch { return '不可用' }
+  }
+
+  function signalError(e) {
+    if (e.name === 'AbortError') return '请求超时';
+    return e.status ? 'HTTP ' + e.status : e.message === 'format' ? '返回格式异常' : '网络连接失败';
+  }
+
+  async function request(path, body) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    const options = {
+      method: body ? 'POST' : 'GET', headers: { apikey: publishableKey, Accept: 'application/json' },
+      cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
+      signal: controller.signal
+    };
+    if (body) {
+      options.headers['Content-Type'] = 'application/json';
+      options.headers.Prefer = 'return=minimal';
+      options.body = JSON.stringify(body);
+    }
+    try {
+      const response = await fetch(api + path, options);
+      if (!response.ok) throw Object.assign(new Error('http'), { status: response.status });
+      if (body) return;
+      try { return await response.json() }
+      catch (error) { if (error.name === 'AbortError') throw error; throw new Error('format') }
+    } finally { clearTimeout(timer) }
+  }
+
+  const colors = [];
+  for (const [key, tint] of Object.entries(tints)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'swatch';
+    button.title = tint.name;
+    button.setAttribute('aria-label', '预览' + tint.name);
+    button.style.setProperty('--tint', tint.light);
+    button.style.setProperty('--halo', tint.light + '30');
+    button.onclick = () => {
+      preview = key === config?.color ? '' : key;
+      paint();
+    };
+    colors.push({ key, button });
+    byId('swatches').appendChild(button);
+  }
+  byId('restore').onclick = () => { preview = ''; paint() };
+
+  function paint() {
+    const active = preview || config?.color || 'amber';
+    const tint = tints[active];
+    colors.forEach(({ key, button }) => button.setAttribute('aria-pressed', String(key === active)));
+    byId('restore').hidden = !preview;
+    text('restore', config ? '恢复云端' : '恢复默认');
+    text('title', !cssReady ? '样式未生效' : checking ? '正在连接灯塔' :
+      !config ? '灯塔暂时离线' : preview ? '正在试灯' : '灯塔已点亮');
+    let detail;
+    if (checking) detail = '正在读取云端灯色和数据库时间…';
+    else if (!config) detail = fault + '。本机灯色为' + tint.name + '。';
+    else if (preview) detail = '本机预览' + tint.name + '，云端仍为' + tints[config.color].name + '。';
+    else detail = '云端灯色为' + tint.name + '。点选下方颜色，在本机试灯。';
+    if (monitoring && config) detail = '云端灯色为' + tint.name + '。当前处于只读巡检模式。';
+    text('detail', detail);
+    drawCoast();
+  }
+
+  async function readConfig() {
+    const start = performance.now();
+    const cfg = await request('rpc/lighthouse_status');
+    const elapsed = Math.round(performance.now() - start);
+    if (!cfg || !validTime(cfg.server_time) || !validTime(cfg.updated_at) ||
+        typeof cfg.color !== 'string' || !Object.prototype.hasOwnProperty.call(tints, cfg.color) ||
+        !Number.isSafeInteger(cfg.revision) || cfg.revision < 1 || cfg.version !== '1.0.' + (cfg.revision - 1)) {
+      throw new Error('format');
+    }
+    return { cfg, elapsed };
+  }
+
+  function validateRows(rows) {
+    if (!Array.isArray(rows) || !rows.every(row => row && typeof row.body === 'string' &&
+        row.body.trim() && validTime(row.created_at))) throw new Error('format');
+    return rows;
+  }
+  async function readBroadcast() {
+    return validateRows(await request('announcements?select=body,created_at&order=created_at.desc&limit=1'));
+  }
+
+  async function refreshNotes() {
+    if (monitoring) return;
+    const seq = ++notesGeneration;
+    byId('reload').disabled = true;
+    try {
+      const rows = validateRows(await request('messages?select=body,created_at&order=created_at.desc&limit=6'));
+      if (seq !== notesGeneration) return;
+      const list = byId('notes');
+      list.replaceChildren();
+      for (const note of rows) {
+        const li = document.createElement('li');
+        const value = document.createElement('span');
+        value.textContent = note.body;
+        const time = document.createElement('time');
+        setTime(time, note.created_at);
+        li.append(value, time);
+        list.appendChild(li);
+      }
+      text('noteStatus', rows.length ? '' : '海面很安静，来留第一句话吧。');
+      byId('noteStatus').hidden = rows.length > 0;
+      byId('water').hidden = rows.length > 0;
+      unreadableBoard = false;
+    } catch (e) {
+      if (seq !== notesGeneration) return;
+      unreadableBoard = true;
+      text('noteStatus', '留言刷新失败，' + signalError(e) + '。请稍后重试。');
+      byId('noteStatus').hidden = false;
+      byId('water').hidden = true;
+    } finally {
+      if (seq === notesGeneration) byId('reload').disabled = false;
+    }
+  }
+
+  async function inspect() {
+    if (checking) return;
+    checking = true;
+    preview = '';
+    byId('check').disabled = true;
+    text('checkName','检测中…');
+    measure();
+    cssReady = getComputedStyle(root).getPropertyValue('--ready').trim() === '1';
+    text('assets', cssReady ? '已就绪' : '样式异常');
+    text('storage', storageWorks());
+    text('static', onPages ? 'GitHub Pages 正常' : '已加载');
+    text('cloud','检测中');
+    byId('cloud').removeAttribute('data-failed');
+    for (const id of ['rtt', 'dbtime', 'version', 'remote']) text(id, '—');
+    byId('dbtime').removeAttribute('title');
+    text('report', '正在巡检…');
+    root.dataset.health = 'checking';
+    paint();
+    if (!monitoring) refreshNotes();
+    const [result, news] = await Promise.allSettled([readConfig(), readBroadcast()]);
+    if (result.status === 'fulfilled') {
+      const { cfg, elapsed } = result.value;
+      config = cfg;
+      if (preview === cfg.color) preview = '';
+      fault = '';
+      text('cloud', '已连接');
+      text('rtt', String(elapsed));
+      text('dbtime', east(cfg.server_time).slice(11));
+      byId('dbtime').title = east(cfg.server_time) + ' UTC+8';
+      text('version', 'v' + cfg.version);
+      text('remote', tints[cfg.color].name);
+    } else {
+      config = null;
+      fault = signalError(result.reason);
+      text('cloud','连接失败');
+      byId('cloud').setAttribute('data-failed','');
+    }
+    const goodNews = news.status === 'fulfilled';
+    const notice = goodNews ? news.value[0] : null;
+    text('announcement', goodNews ? notice?.body || '暂无广播。' : '广播读取失败，' + signalError(news.reason) + '。');
+    setTime(byId('noticeAt'), notice?.created_at);
+    const now = new Date();
+    setTime(byId('stamp'),now.toISOString(),true);
+    const timely = config && Math.abs(now.getTime() - Date.parse(config.server_time)) <= 300000;
+    const failures = [];
+    if (!onPages) failures.push('未从 GitHub Pages 加载');
+    if (!cssReady) failures.push('样式异常');
+    if (!ctx) failures.push('画布不可用');
+    if (!config) failures.push('数据库' + fault);
+    else if (!timely) failures.push('数据库和设备时钟偏差超过 5 分钟');
+    if (!goodNews) failures.push('公告' + signalError(news.reason));
+    root.dataset.health = failures.length ? 'failed' : 'ok';
+    text('report', failures.length ? '巡检异常 · ' + failures.join('、') :
+      '巡检通过 · GitHub Pages 正常 · 数据库 ' + east(config.server_time) + ' UTC+8 · 配置 v' + config.version +
+      ' · 公告读取成功（' + news.value.length + ' 条）');
+    checking = false;
+    byId('check').disabled = false;
+    text('checkName', '重新检测');
+    paint();
+  }
+
+  const input = byId('message');
+  const presets = Array.from(byId('presets').querySelectorAll('button'));
+  const clean = () => input.value.replace(/\s+/gu, ' ').trim();
+  function updateForm() {
+    const length = Array.from(input.value).length;
+    text('count', length + ' / 80');
+    byId('send').disabled = sending || Date.now() < cooldown || !clean() || length > 80;
+    input.readOnly = sending;
+    presets.forEach(b => { b.disabled = sending });
+  }
+  function feedback(message, warn = false) {
+    byId('feedback').classList.toggle('warn', warn);
+    text('feedback', message);
+  }
+  function waitForNextNote() {
+    cooldown = Date.now() + 10000;
+    setTimeout(updateForm, 10050);
+  }
+  function setupBoard() {
+    byId('reload').onclick = refreshNotes;
+    input.oninput = () => {
+      if (Array.from(input.value).length > 80) feedback('请把留言缩短到 80 个字以内。', true);
+      else if (Date.now() >= cooldown) feedback('');
+      updateForm();
+    };
+    presets.forEach(button => {
+      button.onclick = () => {
+        input.value = button.textContent;
+        input.oninput();
+        input.focus();
+      };
+    });
+    byId('composer').onsubmit = async event => {
+      event.preventDefault();
+      updateForm();
+      if (byId('send').disabled) return;
+      const body = clean();
+      const preset = presets.some(b => b.textContent === body);
+      sending = true;
+      updateForm();
+      feedback('正在发送…');
+      try {
+        await request('messages', { body });
+        input.value = '';
+        waitForNextNote();
+        feedback(preset ? '问候已公开。10 秒后可再次发送。' : '留言已收到，审核通过后公开。10 秒后可再次发送。');
+        if (preset) {
+          await refreshNotes();
+          if (unreadableBoard) feedback('问候已发送。列表暂时无法更新，请稍后刷新留言。', true);
+        }
+      } catch (e) {
+        if (e.status === 409 || e.status === 429) {
+          waitForNextNote();
+          feedback('海上有点忙。全站每 10 秒限一条，请稍后再试。', true);
+        } else if (!e.status) {
+          feedback('暂时无法确认是否送达。请先刷新留言，再决定是否重试。', true);
+        } else {
+          feedback('未能发送（' + signalError(e) + '），文字已保留。', true);
+        }
+      } finally { sending = false; updateForm() }
+    };
+    updateForm();
+    byId('guestbook').hidden = false;
+  }
   window.addEventListener('load', () => setTimeout(() => {
     const nav = performance.getEntriesByType('navigation')[0];
-    if (nav && nav.loadEventEnd > 0) {
-      byId('duration').textContent = Math.round(nav.loadEventEnd - nav.startTime);
-    }
+    if (nav && nav.loadEventEnd > 0) text('duration', String(Math.round(nav.loadEventEnd - nav.startTime)));
   }, 0));
-  byId('check').onclick = () => {
-    byId('check').disabled = true;
-    byId('checkName').textContent = '检测中…';
-    byId('title').textContent = '正在检测';
-    byId('detail').textContent = '正在检查页面样式和脚本运行状态。';
-    setTimeout(inspect, 450);
-  };
+  if (!monitoring) {
+    try { if (localStorage.getItem(themeKey) === 'day') root.classList.add('day') } catch {}
+    setupBoard();
+  }
+  function labelTheme() { text('themeName', root.classList.contains('day') ? '夜间模式' : '日间模式') }
+  labelTheme();
   byId('theme').onclick = () => {
     const day = root.classList.toggle('day');
-    byId('themeName').textContent = day ? '夜间模式' : '日间模式';
+    if (!monitoring) {
+      try { localStorage.setItem(themeKey, day ? 'day' : 'night') } catch { text('storage','不可用') }
+    }
+    labelTheme();
     drawCoast();
   };
+  byId('check').onclick = inspect;
   byId('theme').hidden = byId('actions').hidden = false;
-  inspect();
+  byId('jump').hidden = byId('palette').hidden = monitoring;
+  byId('report').hidden = !monitoring;
+  byId('admin').hidden = monitoring || params.get('admin') !== '1';
+  text('host', onPages ? 'GITHUB PAGES · 在线' : 'PAGES TEST · 本地预览');
   let frame;
   window.addEventListener('resize', () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => { measure(); drawCoast() });
   });
 
-  // Pixel art is drawn locally, once per layout or theme change.
+  // Pixel art is redrawn only on a layout, theme or lamp change.
   function drawCoast() {
     if (!ctx) return;
     const day = root.classList.contains('day');
+    const tint = tints[preview || config?.color || 'amber'];
     const { clientWidth: width, clientHeight: height } = canvas;
     const size = Math.max(1, Math.min(width / 220, height / 184, 4.5));
     const w = canvas.width = Math.round(width / size);
@@ -405,26 +876,28 @@
     box(x - 12, ground, 25, 3, dark);
     box(x - 9, light + 5, 19, 3, dark);
     box(x - 6, light - 5, 13, 10, dark);
-    box(x - 5, light - 4, 11, 9, day ? '#a2e0f1' : '#ffb748');
+    box(x - 5, light - 4, 11, 9, tint.light);
     for (let i of [-3, 3]) box(x + i, light - 4, 1, 9, dark);
     for (let i = 0; i < 6; i++) box(x - i - 2, light - 10 + i, 5 + 2 * i, 1, red);
     box(x, light - 16, 1, 6, dark);
-    box(x - 1, light - 16, 3, 2, '#ff7562');
+    box(x - 1, light - 16, 3, 2, tint.light);
     for (let i = -9; i <= 9; i += 3) box(x + i, light + 1, 1, 5, dark);
     box(x - 9, light + 1, 19, 1, dark);
-    if (!day) {
+    {
       const beam = ctx.createLinearGradient(x, 0, x - 157, 0);
-      beam.addColorStop(0, '#ffe6aaab');
-      beam.addColorStop(1, '#ffe8a600');
+      beam.addColorStop(0, tint.core + (day ? '98' : 'e6'));
+      beam.addColorStop(.42, tint.light + (day ? '48' : '80'));
+      beam.addColorStop(1, tint.light + '00');
       for (let i = 1; i < 157; i++) box(x - i, light - 1 + i * .015, 1, 2 + i * .24, beam);
-      glow(x, light, 26, '#ffc85d85');
-      glow(x, light, 11, '#ffdb78ef');
-      box(x - 2, light - 3, 5, 6, '#fffde2');
-      glow(x + 27, ground - 7, 11, '#ffb54c6b');
-      glow(x, light - 15, 5, '#ff685c73');
+      glow(x, light, 31, tint.light + (day ? '69' : 'aa'));
+      glow(x, light, 13, tint.light + 'e8');
+      glow(x, light, 7, tint.core);
+      box(x - 2, light - 3, 5, 6, '#fffeef');
+      if (!day) glow(x + 27, ground - 7, 11, '#ffb54c6b');
+      glow(x, light - 15, 5, tint.light + '8a');
     }
   }
-  drawCoast();
+  inspect();
 </script>
 </body>
 </html>
